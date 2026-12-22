@@ -21,6 +21,7 @@ import Cardano.Ledger.Block
     ( blockHeader
     )
 import Cardano.Protocol.Crypto (StandardCrypto)
+import Cardano.Protocol.Leios.BlockHeader qualified as Leios
 import Cardano.Protocol.Praos.BlockHeader
     ( Header
     )
@@ -64,7 +65,7 @@ type family BHeaderT era where
     BHeaderT Alonzo = TPraos.BHeader StandardCrypto
     BHeaderT Babbage = Header StandardCrypto
     BHeaderT Conway = Header StandardCrypto
-    BHeaderT Dijkstra = Header StandardCrypto
+    BHeaderT Dijkstra = Leios.Header StandardCrypto
 
 -- | Era-indexed block header wrapper.
 newtype BHeader era = BHeader {unBHeader :: BHeaderT era}

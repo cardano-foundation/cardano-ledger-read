@@ -38,6 +38,7 @@ import Cardano.Read.Ledger.Eras.EraValue
 import Ouroboros.Consensus.Protocol.Praos
     ( Praos
     )
+import Ouroboros.Consensus.Protocol.Praos2 (Praos2)
 import Ouroboros.Consensus.Protocol.TPraos
     ( TPraos
     )
@@ -65,7 +66,7 @@ type family BlockT era where
     BlockT Alonzo = O.ShelleyBlock (TPraos O.StandardCrypto) Alonzo
     BlockT Babbage = O.ShelleyBlock (Praos O.StandardCrypto) Babbage
     BlockT Conway = O.ShelleyBlock (Praos O.StandardCrypto) Conway
-    BlockT Dijkstra = O.ShelleyBlock (Praos O.StandardCrypto) Dijkstra
+    BlockT Dijkstra = O.ShelleyBlock (Praos2 O.StandardCrypto) Dijkstra
 
 -- | Era-indexed block wrapper around the consensus block type.
 newtype Block era = Block {unBlock :: BlockT era}

@@ -18,6 +18,7 @@ import Cardano.Read.Ledger.Block.Block
     )
 import Cardano.Read.Ledger.Block.Gen.Babbage
     ( mkBabbageBlock
+    , mkDijkstraBlock
     )
 import Cardano.Read.Ledger.Block.Gen.BlockParameters
     ( BlockParameters (..)
@@ -46,6 +47,6 @@ mkBlockEra = case theEra @era of
     Alonzo -> g $ mkShelleyBlock (natVersion @6)
     Babbage -> g $ mkBabbageBlock (natVersion @7)
     Conway -> g $ mkBabbageBlock (natVersion @8)
-    Dijkstra -> g $ mkBabbageBlock (natVersion @12)
+    Dijkstra -> g $ mkDijkstraBlock (natVersion @12)
   where
     g f = Block . f

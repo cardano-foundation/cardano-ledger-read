@@ -69,6 +69,7 @@ import Cardano.Ledger.Keys
 import Cardano.Protocol.Crypto
     ( StandardCrypto
     )
+import Cardano.Protocol.Leios.BlockHeader qualified as Leios
 import Cardano.Protocol.Praos.BlockHeader
     ( Header (..)
     )
@@ -129,7 +130,7 @@ type family HeaderEra era where
     HeaderEra L.AlonzoEra = BHeader StandardCrypto
     HeaderEra L.BabbageEra = Header StandardCrypto
     HeaderEra L.ConwayEra = Header StandardCrypto
-    HeaderEra L.DijkstraEra = Header StandardCrypto
+    HeaderEra L.DijkstraEra = Leios.Header StandardCrypto
 
 --------------------------------------------------------------------------------
 -- Valid for Shelley, Allegra, Mary, Alonzo

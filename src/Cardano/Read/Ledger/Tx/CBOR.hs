@@ -22,11 +22,15 @@ where
 
 import Prelude
 
+import Cardano.Ledger.Allegra.Tx qualified as Allegra
+import Cardano.Ledger.Alonzo.Tx qualified as Alonzo
 import Cardano.Ledger.Api
     ( eraProtVerLow
     )
+import Cardano.Ledger.Babbage.Tx qualified as Babbage
 import Cardano.Ledger.Binary
-    ( DecCBOR (decCBOR)
+    ( Annotator
+    , DecCBOR (decCBOR)
     , DecoderError
     , EncCBOR
     , byronProtVer
@@ -34,8 +38,15 @@ import Cardano.Ledger.Binary
     , decodeFullAnnotator
     )
 import Cardano.Ledger.Binary.Encoding qualified as Ledger
+import Cardano.Ledger.Conway.Tx qualified as Conway
+import Cardano.Ledger.Mary qualified as Mary
+import Cardano.Ledger.MempoolTx
+    ( unwrapMempoolTx
+    )
+import Cardano.Ledger.Shelley.Tx qualified as Shelley
 import Cardano.Read.Ledger.Eras
-    ( Era (..)
+    ( Dijkstra
+    , Era (..)
     , IsEra (..)
     )
 import Cardano.Read.Ledger.Tx.Output
@@ -74,46 +85,79 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Maybe
     ( isJust
     )
+import Data.Text
+    ( Text
+    )
 
 {-# INLINEABLE serializeTx #-}
 
--- | CBOR serialization of a tx in any era.
+{- | CBOR serialization of a tx in any era.
+
+A Dijkstra transaction is written in the format used inside a block body,
+@[body, witnesses, auxiliary data, is_valid]@, so bytes read in that
+format come back unchanged.
+-}
 serializeTx :: forall era. IsEra era => Tx era -> BL.ByteString
 serializeTx = case era of
-    Byron -> f (versionForEra era)
-    Shelley -> f (versionForEra era)
-    Allegra -> f (versionForEra era)
-    Mary -> f (versionForEra era)
-    Alonzo -> f (versionForEra era)
-    Babbage -> f (versionForEra era)
-    Conway -> f (versionForEra era)
-    Dijkstra -> f (versionForEra era)
+    Byron -> encodeWith unTx
+    Shelley -> encodeWith (Shelley.unShelleyTx . unTx)
+    Allegra -> encodeWith (Allegra.unAllegraTx . unTx)
+    Mary -> encodeWith (Mary.unMaryTx . unTx)
+    Alonzo -> encodeWith (Alonzo.unAlonzoTx . unTx)
+    Babbage -> encodeWith (Babbage.unBabbageTx . unTx)
+    Conway -> encodeWith (Conway.unConwayTx . unTx)
+    Dijkstra -> encodeWith unTx
   where
     era = theEra :: Era era
 
-    f :: EncCBOR (TxT era) => Ledger.Version -> Tx era -> BL.ByteString
-    f protVer = Ledger.serialize protVer . unTx
+    encodeWith
+        :: forall a. EncCBOR a => (Tx era -> a) -> Tx era -> BL.ByteString
+    encodeWith unwrap = Ledger.serialize (versionForEra era) . unwrap
 
 {-# INLINEABLE deserializeTx #-}
 
--- | CBOR deserialization of a tx in any era.
+{- | CBOR deserialization of a tx in any era.
+
+Besides the block format, a Dijkstra transaction is read in the mempool
+format @[body, witnesses, auxiliary data]@ and in its legacy form
+@[body, witnesses, true, auxiliary data]@, both as phase-2 valid. The
+legacy form with @false@ is refused.
+-}
 deserializeTx
     :: forall era
      . IsEra era
     => BL.ByteString -> Either DecoderError (Tx era)
 deserializeTx = case era of
     Byron -> fmap Tx . decodeFull (versionForEra era)
-    Shelley -> decodeTx (versionForEra era) "ShelleyTx"
-    Allegra -> decodeTx (versionForEra era) "AllegraTx"
-    Mary -> decodeTx (versionForEra era) "MaryTx"
-    Alonzo -> decodeTx (versionForEra era) "AlonzoTx"
-    Babbage -> decodeTx (versionForEra era) "BabbageTx"
-    Conway -> decodeTx (versionForEra era) "ConwayTx"
-    Dijkstra -> decodeTx (versionForEra era) "DijkstraTx"
+    Shelley -> decodeTx "ShelleyTx" Shelley.MkShelleyTx
+    Allegra -> decodeTx "AllegraTx" Allegra.MkAllegraTx
+    Mary -> decodeTx "MaryTx" Mary.MkMaryTx
+    Alonzo -> decodeTx "AlonzoTx" Alonzo.MkAlonzoTx
+    Babbage -> decodeTx "BabbageTx" Babbage.MkBabbageTx
+    Conway -> decodeTx "ConwayTx" Conway.MkConwayTx
+    Dijkstra -> \bytes ->
+        let inBlock = decodeTx "DijkstraTx" id bytes
+        in  case inBlock of
+                Right tx -> Right tx
+                Left blockError ->
+                    either (const $ Left blockError) Right
+                        $ decodeTx
+                            "DijkstraMempoolTx"
+                            (unwrapMempoolTx @Dijkstra)
+                            bytes
   where
     era = theEra :: Era era
-    decodeTx protVer label =
-        fmap Tx . decodeFullAnnotator protVer label decCBOR
+
+    decodeTx
+        :: forall a
+         . DecCBOR (Annotator a)
+        => Text
+        -> (a -> TxT era)
+        -> BL.ByteString
+        -> Either DecoderError (Tx era)
+    decodeTx label wrap =
+        fmap (Tx . wrap)
+            . decodeFullAnnotator (versionForEra era) label decCBOR
 
 {-----------------------------------------------------------------------------
     Deserialization retaining output source bytes
