@@ -136,6 +136,41 @@ readConwayTx cbor = do
     pure (getEraInputs tx, getEraOutputs tx, getEraFee tx)
 ```
 
+A Dijkstra transaction can carry sub-transactions, which `getEraOutputs`
+does not include. Read their outputs from each child; an output reference
+is the child's ID and the index within that child:
+
+```haskell
+import Cardano.Ledger.Alonzo.Tx (IsPhase2Valid (..))
+import Cardano.Read.Ledger.Eras (Dijkstra)
+import Cardano.Read.Ledger.Tx.Output (Output)
+import Cardano.Read.Ledger.Tx.ScriptValidity
+    ( ScriptValidity (..)
+    , getEraScriptValidity
+    )
+import Cardano.Read.Ledger.Tx.SubTransactions
+    ( getEraSubTransactions
+    , getEraSubTxHash
+    , getEraSubTxOutputsList
+    )
+import Cardano.Read.Ledger.Tx.Tx (Tx)
+import Data.ByteString (ByteString)
+
+-- | Outputs created by the sub-transactions of a transaction, none when
+-- the transaction failed phase two.
+childOutputs :: Tx Dijkstra -> [((ByteString, Int), Output Dijkstra)]
+childOutputs tx = case getEraScriptValidity tx of
+    ScriptValidity Phase2Invalid -> []
+    ScriptValidity Phase2Valid ->
+        [ ((getEraSubTxHash child, index), output)
+        | child <- getEraSubTransactions tx
+        , (index, output) <- zip [0 ..] (getEraSubTxOutputsList child)
+        ]
+```
+
+`deserializeTx` reads a Dijkstra transaction in the block format or in the
+mempool format; `serializeTx` writes the block format.
+
 Transaction and block components each live in a `Cardano.Read.Ledger.*`
 module that exports an era-indexed wrapper type and a `getEra…`
 accessor. See the [API Overview](https://cardano-foundation.github.io/cardano-ledger-read/api/)

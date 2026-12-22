@@ -89,6 +89,11 @@ spec = do
         describe "Conway" $ do
             rawBytesComeBack @Conway conwayRaw
             validityFlag @Conway conwayRaw conwayInvalidRaw conwayThreeItemRaw
+            it "writes a definite outer array for an indefinite one" $ do
+                raw <- unhex conwayRaw
+                let indefinite =
+                        BS.cons 0x9f (BS.drop 1 raw) <> BS.pack [0xff]
+                reserialize @Conway indefinite `shouldBe` Right raw
 
     describe "dijkstra codec" $ do
         let inBlock =

@@ -68,6 +68,7 @@ Modules for reading transaction components.
 | `Cardano.Read.Ledger.Tx.Tx` | Transaction type |
 | `Cardano.Read.Ledger.Tx.TxId` | Transaction ID |
 | `Cardano.Read.Ledger.Tx.CBOR` | CBOR serialization |
+| `Cardano.Read.Ledger.Tx.SubTransactions` | Sub-transactions (Dijkstra) |
 | `Cardano.Read.Ledger.Tx.Eras` | Transaction era utilities |
 
 ### Inputs and Outputs
@@ -100,6 +101,52 @@ Modules for reading transaction components.
 | `Cardano.Read.Ledger.Tx.ScriptValidity` | Script validation tag |
 | `Cardano.Read.Ledger.Tx.Integrity` | Script integrity hash |
 | `Cardano.Read.Ledger.Tx.ExtraSigs` | Required extra signers |
+
+### Transaction CBOR
+
+Byron to Conway have one format per era. `serializeTx` encodes the decoded
+transaction. Bytes in the encoding the ledger itself writes come back
+unchanged, including a false validity flag. The ledger also reads other
+encodings of the same data, for example an indefinite-length outer array
+from Alonzo to Conway; those can come back as different bytes. A reader
+that needs the source bytes must keep them. A three-item Alonzo to Conway
+transaction is read as valid and written with four items.
+
+Dijkstra has two formats:
+
+| Format | Shape | Read | Written |
+|--------|-------|------|---------|
+| block | `[body, witnesses, auxiliary data, is_valid]` | yes | yes |
+| mempool | `[body, witnesses, auxiliary data]` | yes, as valid | no |
+| legacy mempool | `[body, witnesses, true, auxiliary data]` | yes, as valid | no |
+
+A transaction read in the block format is written back byte for byte,
+whatever its encoding. The legacy mempool form with `false` is refused, as
+the ledger refuses it.
+
+For a Dijkstra transaction, `deserializeTxWithOutputBytes` accepts the
+formats in the table above and returns the source bytes of the
+transaction's own outputs. It does not return bytes for the outputs of
+sub-transactions. It refuses every Byron transaction with
+`UnsupportedEra`.
+
+### Sub-transactions
+
+A Dijkstra transaction body can carry sub-transactions. They have their
+own type, `SubTx era`.
+
+| Function | Result |
+|----------|--------|
+| `getEraSubTransactions` | the children of a `Tx era`, in body order |
+| `getEraSubTxId`, `getEraSubTxHash` | ID of the child body |
+| `getEraSubTxInputs`, `getEraSubTxReferenceInputs` | what it spends and reads |
+| `getEraSubTxOutputs`, `getEraSubTxOutputsList` | what it creates |
+| `getEraSubTxValidity` | its validity interval |
+| `getEraSubTxCertificates`, `getEraSubTxWithdrawals`, `getEraSubTxMint`, `getEraSubTxMetadata` | its other components |
+
+The component types are those of the top level. See
+[sub-transactions](architecture.md#sub-transactions-dijkstra) for what a
+reader has to take into account.
 
 ## Common Types
 

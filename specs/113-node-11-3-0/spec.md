@@ -52,8 +52,9 @@ Base: `640baf492aa7b312d12dd535c358a29c2cecb99b`. Target: cardano-node 11.3.0
 - **children-are-not-top-level**: a sub-transaction has its own type; it cannot
   be passed where a `Tx` is expected. `getEraTransactions` returns top-level
   transactions only, and every existing accessor returns the parent's own
-  top-level fields, with nothing from its children. The parent's ID and bytes
-  are those of the complete transaction, children included.
+  top-level fields, with nothing from its children. The parent's ID is the hash
+  of its body, which includes the children but not the parent's witnesses,
+  auxiliary data or validity flag. Its bytes are those of the whole transaction.
 - **child-identity**: each child reports the ID of its own body, distinct from
   the parent and its siblings, equal to the ledger's key.
 - **child-projections**: inputs, reference inputs, outputs, validity interval,
