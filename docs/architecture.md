@@ -91,6 +91,8 @@ flowchart TD
     EV -->|getEraTransactions| TX["Tx era"]
     BH -->|getEraBlockNo / getEraSlotNo / getEraHeaderHash| BMeta["BlockNo / SlotNo / HeaderHash"]
     TX -->|getEraInputs / getEraOutputs / getEraFee / getEraMint / ...| Comp["Era-indexed components"]
+    TX -->|getEraSubTransactions, Dijkstra| SUB["SubTx era"]
+    SUB -->|getEraSubTxInputs / getEraSubTxOutputs / ...| Comp
     Comp -.->|newtype over a type family| Ledger["cardano-ledger-* leaf types"]
 ```
 
@@ -103,6 +105,49 @@ flowchart TD
    `getEraFee`, `getEraMint`, `getEraCertificates`, …) project each
    component, each returning a `newtype` wrapper over the corresponding
    `cardano-ledger` type for that era.
+
+## Sub-transactions (Dijkstra)
+
+A Dijkstra transaction body can carry sub-transactions. A block lists only
+top-level transactions; the children are read from their parent.
+
+```mermaid
+flowchart TD
+    B["Block Dijkstra"] -->|getEraTransactions| P["Tx Dijkstra (parent)"]
+    P -->|getEraInputs, getEraOutputs, ...| Own["the parent's own fields"]
+    P -->|getEraScriptValidity| Flag["phase-2 flag, parent only"]
+    P -->|getEraSubTransactions| C["SubTx Dijkstra, in body order"]
+    C -->|getEraSubTxId + output index| Ref["output reference"]
+```
+
+- **Order.** Children are returned in the order of the parent body, not
+  sorted by ID.
+- **Parent accessors.** Every accessor of a `Tx` returns the parent's own
+  top-level fields, with nothing from its children. A wallet that looks
+  only at `getEraOutputs` does not see payments made by a child.
+- **Identity.** The parent's ID is the hash of its body. The body holds
+  the children, so the ID covers them. It does not cover the parent's
+  witnesses or validity flag: two transactions that differ only in the flag
+  have the same ID. It covers auxiliary data only through the hash of it
+  that the body holds, when present. The serialized bytes are those of the
+  whole transaction. Each child has the ID of its own body.
+- **Output references.** An output of a child is referenced by the child's
+  ID and the index of the output within that child.
+- **Phase-two failure.** A child has no fee, no collateral and no validity
+  flag. When a script fails, the parent is marked invalid and the children
+  have no effect. The parent's ordinary inputs and outputs do not apply
+  either: its collateral is spent, and its collateral return, if present, is
+  created. The accessors still return everything, children included: the
+  reader checks `getEraScriptValidity` on the parent before applying them.
+- **Not nested further.** A sub-transaction has no sub-transactions.
+
+## Certifying blocks (Dijkstra)
+
+When a block certifies a Leios endorser block, the node delivers it over
+ChainSync with the endorser block's transactions in its body.
+`getEraTransactions` returns them like any others. The body delivered this
+way no longer matches the body hash in the header. This library does not
+check that hash.
 
 ## Design constraints
 

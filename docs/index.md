@@ -21,6 +21,9 @@ transactions.
   (Byron, Shelley, Allegra, Mary, Alonzo, Babbage, Conway, Dijkstra)
 - **Type-safe accessors** — extract block and transaction components
   with compile-time era guarantees
+- **Dijkstra sub-transactions** — read the
+  [children of a transaction](architecture.md#sub-transactions-dijkstra),
+  their IDs and components
 - **Thin projection** — built directly on `cardano-ledger` types, with a
   minimal dependency surface
 

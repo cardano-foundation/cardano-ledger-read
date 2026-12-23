@@ -38,6 +38,7 @@ sign, or submit transactions.
 | `src/Cardano/Read/Ledger/Block/Txs.hs` | `getEraTransactions :: Block era -> [Tx era]` |
 | `src/Cardano/Read/Ledger/Block/Gen/` | Test block generators (`mkBlockEra`, `BlockParameters`) |
 | `src/Cardano/Read/Ledger/Tx/Tx.hs` | `Tx` newtype, `TxT` type family |
+| `src/Cardano/Read/Ledger/Tx/SubTransactions.hs` | `SubTx` newtype, `getEraSubTransactions` and the `getEraSubTx*` accessors (Dijkstra) |
 | `src/Cardano/Read/Ledger/Tx/*` | Per-component accessors (see below) |
 | `src/Cardano/Read/Ledger/{Address,Value,Hash,PParams}.hs` | Common types |
 | `test/` | hspec unit tests + per-era example transactions |
@@ -138,6 +139,19 @@ Key facts to keep correct:
   era)`), not a GADT-syntax declaration. Consume it with `applyEraFun`.
 - Component wrapper types are `newtype`s over a type family, not
   `Foldable` — unwrap before using `length`/`toList`.
+- Dijkstra sub-transactions are not in `getEraTransactions` and their
+  fields are not in the parent's accessors. Use `getEraSubTransactions`.
+  An output reference is the child's ID and the index within that child.
+  The phase-2 flag is on the parent only: when it is invalid, neither the
+  parent's ordinary inputs and outputs nor the children apply, although
+  the accessors still return them.
+- A Dijkstra transaction is written in the block format
+  `[body, witnesses, auxiliary data, is_valid]`; the mempool format
+  `[body, witnesses, auxiliary data]` and its legacy form with `true` are
+  also read.
+- A certifying block is delivered by ChainSync with the endorser block's
+  transactions in its body, which no longer matches the header's body
+  hash. The library does not check it.
 
 ## Answering questions
 
